@@ -1,145 +1,113 @@
-# Chief of Staff (Voice to Docs)
+# Voice to Docs
 
-A personal chief of staff on an Android phone for older adults. The first customer is a parent around 65 who is not a power user.
+A small Android gift: sign in with **your own Google account**. Home is the day list — yesterday’s recordings and a few email summaries, plus what’s first today. Recordings never require searching Drive.
 
-The person who signs in uses **their own Google account**. The app never hardcodes someone else’s Gmail or Drive. After Google Sign-In it creates this structure on **that user’s** Drive (using `drive.file` so it only sees files it created):
+Tap **Record a note**, speak, and the app writes a Google Doc (full transcript in the spoken language, executive summary in English or Spanish). The **main points** also appear on Home so a bunch of voice notes stay in one place.
 
-- `CoS/` folder
-- `CoS/Audio_Inbox/`
-- Google Doc `CoS_Voice_Transcripts` (newest first)
-- Google Doc `CoS_Executive_Summaries` (newest first, BLUF / actions / context / risks)
-- Google Sheet `CoS_Action_Register` with headers: `id, created_at, source, source_ref, domain, priority, status, title, notes, due_date, people, bluf, draft_link, master_log_ref, requires_human`
+The app never sends email and does not write Calendar.
 
-Processing (transcription, summaries, suggested replies) runs **in the app** with Gemini. There is no Apps Script backend. Transcripts are Google Docs only (no txt/PDF). v1 does not include banking, WhatsApp, or medications. Finance domain is a **flag for human review** only.
-
-Suggested email replies are never sent until the user taps **Send** and confirms. Human-in-the-loop is required.
+There is no Apps Script backend. Processing runs on the phone with Gemini (`gemini-3.6-flash`).
 
 ## What you need
 
-- Android Studio (Koala / Ladybug or newer) or the Android SDK command-line tools
-- A Google Cloud project you control
+- Android Studio (or the Android SDK) and JDK 17+
+- A Google Cloud project you control, with Drive, Docs, Gmail, Calendar, and Generative Language APIs enabled
 - A Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey)
-- An Android phone or emulator with Google Play (Sign-In will not work on a Play-less AOSP image)
+- A phone or emulator with Google Play (Sign-In needs Play services)
 
-## 1. Open the project
+## First run on Ian’s own phone (Connecticut)
 
-1. Clone this repo and open the folder in Android Studio.
-2. Let Gradle sync. JDK 17+ is required (Android Studio’s bundled JDK is fine).
-3. Copy the example secrets file:
+`assembleDebug` is only for Ian’s phone or an emulator. A debug-signed APK is not something to send to Kentucky. The debug keystore is public.
+
+1. Clone the repo and open it in Android Studio (or use `./gradlew`).
+2. Copy secrets (never commit `local.properties` or `keystore.properties`):
 
 ```bash
 cp local.properties.example local.properties
 ```
 
-Android Studio usually writes `sdk.dir=...` into `local.properties` for you. Keep that line. Then fill in the keys below. **Never commit `local.properties`.**
+Keep Android Studio’s `sdk.dir=...` line. Fill in:
 
-## 2. Google Cloud OAuth (Android + Web clients)
+```
+GEMINI_API_KEY=your_gemini_api_key_here
+WEB_CLIENT_ID=YOUR_WEB_CLIENT_ID.apps.googleusercontent.com
+```
 
-Create two OAuth clients in [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → *Credentials* → *Create credentials* → *OAuth client ID*.
+Use the real **Web application** client ID from Cloud Console. Do not put a client secret in this file. The Android OAuth client is not a string in the app. Cloud Console binds it to package `com.voicetodocs.cos` plus the signing certificate SHA-1.
 
-This repo uses **placeholders only**. Do not invent a fake live client ID.
+`GEMINI_API_KEY` is compiled into the APK (`BuildConfig`). Anyone who has the APK can read it. That fails the security gate for her phone. See below.
 
-| Client type | Where it is used | Placeholder in `local.properties` |
-|---|---|---|
-| **Web application** | Credential Manager `serverClientId` (required for Sign in with Google) | `WEB_CLIENT_ID=YOUR_WEB_CLIENT_ID.apps.googleusercontent.com` |
-| **Android** | Matched by package name + SHA-1; not read as a runtime string | `ANDROID_CLIENT_ID=YOUR_ANDROID_CLIENT_ID.apps.googleusercontent.com` |
+3. OAuth for a debug build: add this machine’s **debug** SHA-1 to the Android client. Consent screen is External / Testing. Add only the Google account that will sign in as a test user.
+4. Run `./gradlew assembleDebug testDebugUnitTest` (or Run in Android Studio).
+5. Choose **English** or **Español**. Sign in with the account that owns the Drive, Gmail, and Calendar you want.
+6. Grant Drive / Docs / Gmail read / Calendar read. The app creates a `Voice notes` folder and one Google Doc on **that** account (`drive.file` — it cannot see the rest of Drive).
+7. Home shows **Yesterday** (recordings with main points + 2–3 primary inbox summaries) and **What’s first today** (next calendar item + anything still open).
+8. Tap **Choose people**. The list starts empty — type 4–5 email addresses yourself. Allow notifications in plain language if asked.
+9. About every 30 minutes, 7am–9pm America/New_York, all week, the app checks **those** senders with her Gmail token. If nothing new, no notification. If there is new mail, Gemini pulls main points (same in-app key), Home shows one digest, and the phone fires **one** notification.
+10. Tap **Record a note**. Use the large button, speak, tap **Stop**. Status stays on screen. If Gemini, Drive, Gmail, calendar, or the digest fails, the error stays with **Try again**.
 
-**Package name:** `com.voicetodocs.cos`
+## Release APK for her phone (Kentucky)
 
-**SHA-1** (debug keystore):
+She will not use Android Studio or a USB cable. Ian builds a release-signed APK in Connecticut and sends that file. Do not send it while the security gate below is NO.
+
+1. Create a keystore on Ian’s machine and keep the file offline. Losing it means she has to uninstall before a later build will install. Do not commit the keystore.
 
 ```bash
-keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android
+keytool -genkeypair -v \
+  -keystore release.keystore \
+  -alias voicetodocs \
+  -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-On Windows the debug keystore is `%USERPROFILE%\.android\debug.keystore`.
-
-Paste the SHA-1 into the Android OAuth client. If Sign-In fails after you change machines or the debug keystore, add the new SHA-1.
-
-Also configure the OAuth consent screen (External, testing). Add the Google accounts that will sign in as **test users**.
-
-## 3. Enable APIs
-
-In the same Google Cloud project, enable:
-
-- [Gmail API](https://console.cloud.google.com/apis/library/gmail.googleapis.com)
-- [Google Calendar API](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com)
-- [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com)
-- [Google Docs API](https://console.cloud.google.com/apis/library/docs.googleapis.com)
-- [Google Sheets API](https://console.cloud.google.com/apis/library/sheets.googleapis.com)
-- [Generative Language API](https://console.cloud.google.com/apis/library/generativelanguage.googleapis.com) (Gemini)
-
-Scopes the app requests, explained in plain language on the Setup screen:
-
-- Gmail read — show 2–3 important inbox threads (primary, not promotions)
-- Gmail send — send a reply **only** after you tap Send
-- Calendar read — show what is next today
-- Drive file / Docs / Sheets — create the `CoS` folder and write transcripts, summaries, and the action list. The app is not granted access to the rest of your Drive.
-
-## 4. Gemini API key
-
-1. Create a key in AI Studio.
-2. Put it in `local.properties`:
-
-```
-GEMINI_API_KEY=your_real_key_here
-```
-
-The Gradle build copies this into `BuildConfig.GEMINI_API_KEY`. It is not committed. Voice memos call `gemini-3.6-flash` `generateContent` with the audio inline and a JSON schema (`transcript`, `domain`, `bluf`, `action_items`, `strategic_notes`, `clarifications_or_risks`, `is_actionable`).
-
-Summaries always use the language the user picked (English or Spanish). Transcripts stay in the spoken language (auto-detected).
-
-## 5. Run on an emulator or phone
-
-1. In Android Studio, select a device (Pixel emulator with Play Store, or a physical phone).
-2. Run the `app` configuration (or `./gradlew installDebug`).
-3. Command line build check:
+2. Copy `keystore.properties.example` to `keystore.properties` and set `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`. Those four names are required. The repo does not contain their values.
+3. `./gradlew assembleRelease` writes `app/build/outputs/apk/release/app-release.apk` when `keystore.properties` is present and the APK is signed. Without that file the task still compiles, but the output is `app-release-unsigned.apk`. Do not install the unsigned file.
+4. Print the cert and add **SHA-1 and SHA-256** to the **Android** OAuth client (package `com.voicetodocs.cos`). Debug SHA-1 does not work for this APK.
 
 ```bash
-./gradlew assembleDebug
+keytool -list -v -keystore release.keystore -alias voicetodocs
 ```
 
-## 6. First-run path (the “it works” checklist)
+5. Put her Google account on the OAuth consent screen as a test user before she opens the app. Enable Drive, Docs, Gmail, Calendar, and Generative Language APIs on the same Cloud project.
+6. In Google Cloud Console, restrict the Gemini key to Android apps (`com.voicetodocs.cos` + this release SHA-1) and to the Generative Language API. Restriction does not remove the key from the APK.
+7. Install this same signed APK on Ian’s phone first. Sign in, record one note, and confirm the Doc appears. Then send her that APK (Drive or another channel you already use). She opens it from Files or Chrome and allows that app to install unknown apps. Play Protect will warn. The phone needs Google Play services.
 
-1. Choose **English** or **Español** (this language is used for summaries and today’s brief).
-2. Read the permission explanation, then tap **Sign in with Google**. Sign in with the **user’s** account (the same Gmail that owns the calendar and Drive you want).
-3. Grant Gmail, Calendar, and Drive. The app creates `CoS/`, `Audio_Inbox/`, the two Docs, and the Sheet.
-4. On **Today**, you should see upcoming calendar events and up to three important Gmail threads in plain language. Tap **Hear today’s brief** to listen (text-to-speech).
-5. Tap **Record a note**. Allow the microphone. Tap the giant button, speak a short memo, tap again to stop. Watch the status line (upload → Gemini → transcript Doc → summary Doc → action Sheet). Nothing fails silently; errors stay on screen with **Try again**.
-6. Tap **Open my notes**. The two Google Docs (and the Sheet) open in the Docs/Sheets app or browser. Confirm the new transcript and summary are at the **top**.
-7. From Today, open an important email → **Write a reply**. Edit the suggestion if you want. Nothing is sent until you tap **Send** and then **Yes, send it**.
-8. **Call someone** shows two sample names (Ana, Luis) and opens the phone dialer. It does not place the call by itself.
+Upgrade installs only work if the next APK is signed with the same keystore. Bump `versionCode` when you replace an install.
 
-## Play Store vs sideload (v1)
+## Security gate
 
-v1 is meant for **sideload** or [Play internal testing](https://play.google.com/console) with OAuth **test users**.
+Safe to sideload only if every item below is true for the APK you send. The Gemini key item is not true today.
 
-Gmail, Calendar, and Drive scopes are sensitive/restricted. A **public** Play listing later needs [OAuth verification](https://support.google.com/cloud/answer/9110914) and, for Gmail, [CASA](https://appdefensealliance.dev/casa) security assessment. Do not publish this to production Play until that review is done.
+| Check | What has to be true |
+|---|---|
+| Gemini key | The key must not be readable from the APK. `BuildConfig.GEMINI_API_KEY` does not meet this. A backend proxy would. This app does not have one. |
+| OAuth | Web client ID only (public). No client secret in the repo or APK. Android client type in Cloud Console, package + release SHA-1 / SHA-256. |
+| Scopes | `drive.file`, `gmail.readonly`, `calendar.readonly`. No full Drive, no `documents`, no send. |
+| Network | HTTPS only, cleartext off, system CAs. No certificate pins (Google rotates those certs). |
+| Signing | Release keystore from `keystore.properties`. Not the debug keystore. Not an unsigned APK. |
+| R8 | `minifyEnabled` and `shrinkResources` on release. |
+| Backup | Cloud backup and device-to-device transfer disabled. |
+| Logs | No Logcat of tokens, mail, or transcripts. HTTP errors keep the status code only. |
 
-## Libraries (what we chose and why)
+## Scopes (plain language)
+
+- Gmail read — a few important primary-inbox threads, plus mail from people she typed (no send)
+- Calendar read — what is first today (no writes)
+- Drive file / Docs — create the notes folder and write the Doc
+- Not requested: Gmail send
+
+## Libraries
 
 | Need | Library |
 |---|---|
-| Sign in with Google | [Credential Manager](https://developer.android.com/identity/sign-in/credential-manager-siwg) + `googleid` 1.1.1 |
-| Gmail / Calendar / Drive tokens | [AuthorizationClient](https://developer.android.com/identity/authorization) (`play-services-auth`) |
-| REST calls | OkHttp (Drive, Docs, Sheets, Gmail, Calendar, Gemini). Avoids the heavy Google API Java client on Android. |
-| UI | Jetpack Compose + Material 3, large type, one primary action per screen |
-| Settings | DataStore (language, Drive file ids, signed-in email) |
+| Sign in with Google | Credential Manager + `googleid` |
+| Gmail / Calendar / Drive tokens | AuthorizationClient (`play-services-auth`) |
+| REST | OkHttp (Drive, Docs, Gmail, Calendar, Gemini) |
+| UI | Jetpack Compose + Material 3 |
+| Background digest | WorkManager (30 minutes, 7am–9pm Eastern) |
+| Settings | DataStore (language, Drive ids, day-list notes, people list, digest watermark) |
 
-OAuth client IDs stay placeholders until you create real ones in Cloud Console.
-
-## Domain values
-
-Voice memos are classified as exactly one of:
-
-`SIDE_WORK` | `FAMILY` | `FINANCE` | `PERSONAL` | `RELATIONSHIP`
-
-`FINANCE` is a flag only (`requires_human = TRUE`). This app does not connect to banks.
-
-## Out of scope for v1
+## Out of scope
 
 - Apps Script
-- Transcript txt/PDF files
-- Bank, WhatsApp, medications
-- Auto-sending email
-- Hardcoded third-party Gmail/Drive accounts
+- Sending email, calendar writes, action registers, daily briefs
+- Play Store / public listing
