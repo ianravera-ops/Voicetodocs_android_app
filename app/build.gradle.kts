@@ -12,6 +12,21 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.exists()) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
+}
+
+fun requireKeystoreProp(name: String): String {
+    val value = keystoreProps.getProperty(name)?.trim().orEmpty()
+    require(value.isNotEmpty()) {
+        "keystore.properties is missing $name. Copy keystore.properties.example and use your own keystore. Do not commit keystore.properties or the .keystore file."
+    }
+    return value
+}
+
 fun propOr(key: String, default: String): String {
     val raw = (localProps.getProperty(key) ?: System.getenv(key) ?: default)
         .replace("\\", "\\\\")
@@ -37,20 +52,31 @@ android {
             "WEB_CLIENT_ID",
             propOr("WEB_CLIENT_ID", "YOUR_WEB_CLIENT_ID.apps.googleusercontent.com")
         )
-        buildConfigField(
-            "String",
-            "ANDROID_CLIENT_ID",
-            propOr("ANDROID_CLIENT_ID", "YOUR_ANDROID_CLIENT_ID.apps.googleusercontent.com")
-        )
+    }
+
+    signingConfigs {
+        if (keystorePropsFile.exists()) {
+            create("release") {
+                storeFile = rootProject.file(requireKeystoreProp("storeFile"))
+                storePassword = requireKeystoreProp("storePassword")
+                keyAlias = requireKeystoreProp("keyAlias")
+                keyPassword = requireKeystoreProp("keyPassword")
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            isDebuggable = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            if (keystorePropsFile.exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         debug {
             isMinifyEnabled = false

@@ -13,7 +13,7 @@ data class VisibleFailure(val message: String) {
                 fromMessage.isNotBlank() -> fromMessage
                 else -> error.toString()
             }
-            return VisibleFailure(text)
+            return VisibleFailure(RedactedErrors.redact(text))
         }
     }
 }

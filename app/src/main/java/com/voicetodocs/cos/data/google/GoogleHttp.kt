@@ -1,6 +1,7 @@
 package com.voicetodocs.cos.data.google
 
 import com.voicetodocs.cos.data.CosException
+import com.voicetodocs.cos.data.RedactedErrors
 import com.voicetodocs.cos.data.TokenExpiredException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -68,7 +69,7 @@ class GoogleHttp(
                 throw TokenExpiredException()
             }
             if (!resp.isSuccessful) {
-                throw CosException(httpErrorTemplate.format("${resp.code} $body"))
+                throw CosException(RedactedErrors.statusOnly(httpErrorTemplate, resp.code))
             }
             if (body.isBlank()) return@use JsonObject(emptyMap())
             json.parseToJsonElement(body).jsonObject

@@ -4,14 +4,18 @@
 # sdk.dir=/Users/YOU/Library/Android/sdk
 
 ## Gemini API key from Google AI Studio: https://aistudio.google.com/apikey
-## Injected into BuildConfig. Never commit a real key.
+## WARNING: this value is compiled into BuildConfig.GEMINI_API_KEY and can be
+## read back out of the APK. That fails the sideload security gate.
+## Never commit a real key. Restrict the key in Cloud Console anyway
+## (Android app = package + release SHA-1, API = Generative Language API only).
 GEMINI_API_KEY=your_gemini_api_key_here
 
-## OAuth 2.0 Web client ID from Google Cloud Console.
-## Used as Credential Manager serverClientId (this is NOT the Android client ID).
-## Keep this placeholder until you create a real client. Do not invent a fake ID.
+## OAuth 2.0 Web client ID from Google Cloud Console (client type: Web application).
+## This public ID is compiled into the app as BuildConfig.WEB_CLIENT_ID.
+## It is not a secret. Do not put the Web client secret in this file or anywhere in the app.
 WEB_CLIENT_ID=YOUR_WEB_CLIENT_ID.apps.googleusercontent.com
 
-## OAuth 2.0 Android client ID from Google Cloud Console (package + SHA-1).
-## Documented here for setup; the Android client is matched by package name, not by this string at runtime.
-ANDROID_CLIENT_ID=YOUR_ANDROID_CLIENT_ID.apps.googleusercontent.com
+## The Android OAuth client is a different client (type: Android).
+## Cloud Console matches it by package com.voicetodocs.cos plus the SHA-1 of the
+## signing cert. The app does not read an Android client ID or a client secret.
+## Do not paste a client secret here.

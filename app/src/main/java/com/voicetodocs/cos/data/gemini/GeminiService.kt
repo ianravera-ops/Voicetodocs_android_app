@@ -4,6 +4,7 @@ import com.voicetodocs.cos.BuildConfig
 import com.voicetodocs.cos.data.AppLanguage
 import com.voicetodocs.cos.data.CosException
 import com.voicetodocs.cos.data.MailThread
+import com.voicetodocs.cos.data.RedactedErrors
 import com.voicetodocs.cos.data.VoiceMemoAnalysis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -55,7 +56,7 @@ class GeminiService(
         return try {
             json.decodeFromString(VoiceMemoAnalysis.serializer(), text)
         } catch (e: Exception) {
-            throw CosException(geminiErrorTemplate.format(text.take(180)), e)
+            throw CosException(RedactedErrors.unexpected(geminiErrorTemplate), e)
         }
     }
 
@@ -89,7 +90,7 @@ class GeminiService(
                 if (plain.isNullOrBlank()) t else t.copy(plainLanguage = plain)
             }
         } catch (e: Exception) {
-            throw CosException(geminiErrorTemplate.format(text.take(180)), e)
+            throw CosException(RedactedErrors.unexpected(geminiErrorTemplate), e)
         }
     }
 
@@ -141,7 +142,7 @@ class GeminiService(
         response.use { resp ->
             val raw = resp.body?.string().orEmpty()
             if (!resp.isSuccessful) {
-                throw CosException(geminiErrorTemplate.format("${resp.code} ${raw.take(300)}"))
+                throw CosException(RedactedErrors.statusOnly(geminiErrorTemplate, resp.code))
             }
             extractText(raw)
         }
@@ -150,12 +151,12 @@ class GeminiService(
     private fun extractText(raw: String): String {
         val parsed = json.parseToJsonElement(raw).jsonObject
         val candidates = parsed["candidates"]?.jsonArray
-            ?: throw CosException(geminiErrorTemplate.format(raw.take(200)))
+            ?: throw CosException(RedactedErrors.unexpected(geminiErrorTemplate))
         if (candidates.isEmpty()) {
             throw CosException(geminiErrorTemplate.format("empty candidates"))
         }
         val parts = candidates[0].jsonObject["content"]?.jsonObject?.get("parts")?.jsonArray
-            ?: throw CosException(geminiErrorTemplate.format("no content"))
+            ?: throw CosException(RedactedErrors.unexpected(geminiErrorTemplate))
         val text = parts.joinToString("") { el ->
             el.jsonObject["text"]?.jsonPrimitive?.content.orEmpty()
         }.trim()
