@@ -53,7 +53,8 @@
     <string name="draft_suggested">Suggested reply</string>
     <string name="draft_send">Send</string>
     <string name="draft_confirm_title">Send this email?</string>
-    <string name="draft_confirm_body">It will go to the person who wrote to you. Nothing is sent until you say yes.</string>
+    <string name="draft_confirm_to">To: %1$s</string>
+    <string name="draft_confirm_body">This exact message will be sent from your Gmail. Read it first. Nothing is sent until you say yes.</string>
     <string name="draft_send_yes">Yes, send it</string>
     <string name="draft_send_no">Not yet</string>
     <string name="draft_sent">Email sent.</string>

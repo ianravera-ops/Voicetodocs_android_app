@@ -6,16 +6,25 @@ import androidx.lifecycle.viewModelScope
 import com.voicetodocs.cos.AppContainer
 import com.voicetodocs.cos.data.CosException
 import com.voicetodocs.cos.data.MailThread
+import com.voicetodocs.cos.data.google.GmailCalendarClient
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** What the confirm dialog shows; exactly this is sent when the user says yes. */
+data class PendingReply(
+    val thread: MailThread,
+    val recipient: String,
+    val body: String
+)
 
 data class DraftUiState(
     val loading: Boolean = true,
     val sending: Boolean = false,
     val thread: MailThread? = null,
     val draft: String = "",
+    val pendingSend: PendingReply? = null,
     val error: String? = null,
     val sent: Boolean = false
 )
@@ -26,7 +35,9 @@ class DraftViewModel(private val container: AppContainer) : ViewModel() {
 
     fun load(block: suspend () -> Pair<MailThread, String>) {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = null, sent = false) }
+            _state.update {
+                it.copy(loading = true, error = null, sent = false, draft = "", pendingSend = null)
+            }
             try {
                 val (thread, draft) = block()
                 _state.update { it.copy(loading = false, thread = thread, draft = draft) }
@@ -42,13 +53,33 @@ class DraftViewModel(private val container: AppContainer) : ViewModel() {
         _state.update { it.copy(draft = text) }
     }
 
+    fun requestSend() {
+        _state.update { s ->
+            val thread = s.thread
+            if (thread == null || s.draft.isBlank() || s.sending || s.loading) {
+                s
+            } else {
+                s.copy(
+                    pendingSend = PendingReply(
+                        thread = thread,
+                        recipient = GmailCalendarClient.replyRecipient(thread),
+                        body = s.draft
+                    )
+                )
+            }
+        }
+    }
+
+    fun cancelSend() {
+        _state.update { it.copy(pendingSend = null) }
+    }
+
     fun send(block: suspend (MailThread, String) -> Unit) {
-        val thread = _state.value.thread ?: return
-        val body = _state.value.draft
+        val pending = _state.value.pendingSend ?: return
+        _state.update { it.copy(pendingSend = null, sending = true, error = null) }
         viewModelScope.launch {
-            _state.update { it.copy(sending = true, error = null) }
             try {
-                block(thread, body)
+                block(pending.thread, pending.body)
                 _state.update { it.copy(sending = false, sent = true) }
             } catch (e: CosException) {
                 _state.update { it.copy(sending = false, error = e.userMessage) }

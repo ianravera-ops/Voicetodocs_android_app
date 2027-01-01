@@ -103,13 +103,14 @@ class GmailCalendarClient(private val http: GoogleHttp) {
         } else {
             "Re: ${thread.subject}"
         }
+        val messageId = headerValue(thread.messageIdHeader)
         val rfc = buildString {
-            append("From: ").append(userEmail).append("\r\n")
-            append("To: ").append(thread.toAddress.ifBlank { thread.from }).append("\r\n")
-            append("Subject: ").append(subject).append("\r\n")
-            if (thread.messageIdHeader.isNotBlank()) {
-                append("In-Reply-To: ").append(thread.messageIdHeader).append("\r\n")
-                append("References: ").append(thread.messageIdHeader).append("\r\n")
+            append("From: ").append(headerValue(userEmail)).append("\r\n")
+            append("To: ").append(replyRecipient(thread)).append("\r\n")
+            append("Subject: ").append(headerValue(subject)).append("\r\n")
+            if (messageId.isNotBlank()) {
+                append("In-Reply-To: ").append(messageId).append("\r\n")
+                append("References: ").append(messageId).append("\r\n")
             }
             append("MIME-Version: 1.0\r\n")
             append("Content-Type: text/plain; charset=UTF-8\r\n")
@@ -136,6 +137,15 @@ class GmailCalendarClient(private val http: GoogleHttp) {
     private fun extractEmail(from: String): String {
         val match = Regex("<([^>]+)>").find(from)
         return match?.groupValues?.get(1) ?: from.trim()
+    }
+
+    companion object {
+        /** The exact To: value [sendReply] uses; show this to the user before they confirm. */
+        fun replyRecipient(thread: MailThread): String =
+            headerValue(thread.toAddress.ifBlank { thread.from })
+
+        private fun headerValue(value: String): String =
+            value.replace(Regex("[\\r\\n]+"), " ").trim()
     }
 
     private fun extractText(payload: JsonObject): String {

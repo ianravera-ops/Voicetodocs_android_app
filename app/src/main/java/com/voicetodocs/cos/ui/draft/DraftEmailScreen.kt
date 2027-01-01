@@ -1,8 +1,11 @@
 package com.voicetodocs.cos.ui.draft
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -10,9 +13,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -42,7 +42,6 @@ fun DraftEmailScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    var confirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(threadId) {
         viewModel.load {
@@ -91,44 +90,71 @@ fun DraftEmailScreen(
             CosPrimaryButton(
                 text = stringResource(R.string.draft_send),
                 enabled = state.draft.isNotBlank() && !state.sending,
-                onClick = { confirm = true }
+                onClick = viewModel::requestSend
             )
         }
 
         CosTextAction(stringResource(R.string.back), onClick = onBack)
     }
 
-    if (confirm) {
-        AlertDialog(
-            onDismissRequest = { confirm = false },
-            title = { Text(stringResource(R.string.draft_confirm_title), fontSize = 26.sp) },
-            text = { Text(stringResource(R.string.draft_confirm_body), fontSize = 22.sp, lineHeight = 30.sp) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirm = false
-                    viewModel.send { thread, body ->
-                        session.withAccess {
-                            val user = session.containerRef.prefs.user()
-                                ?: throw CosException(context.getString(R.string.error_sign_in))
-                            try {
-                                session.containerRef.gmailCalendar.sendReply(user.email, thread, body)
-                            } catch (e: CosException) {
-                                throw CosException(
-                                    context.getString(R.string.error_send, e.userMessage),
-                                    e
-                                )
-                            }
+    state.pendingSend?.let { pending ->
+        ConfirmSendDialog(
+            pending = pending,
+            onConfirm = {
+                viewModel.send { thread, body ->
+                    session.withAccess {
+                        val user = session.containerRef.prefs.user()
+                            ?: throw CosException(context.getString(R.string.error_sign_in))
+                        try {
+                            session.containerRef.gmailCalendar.sendReply(user.email, thread, body)
+                        } catch (e: CosException) {
+                            throw CosException(
+                                context.getString(R.string.error_send, e.userMessage),
+                                e
+                            )
                         }
                     }
-                }) {
-                    Text(stringResource(R.string.draft_send_yes), fontSize = 22.sp)
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { confirm = false }) {
-                    Text(stringResource(R.string.draft_send_no), fontSize = 22.sp)
-                }
-            }
+            onDismiss = viewModel::cancelSend
         )
     }
+}
+
+@Composable
+fun ConfirmSendDialog(
+    pending: PendingReply,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.draft_confirm_title), fontSize = 26.sp) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 420.dp)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Text(
+                    stringResource(R.string.draft_confirm_to, pending.recipient),
+                    fontSize = 22.sp,
+                    lineHeight = 30.sp,
+                    color = Teal
+                )
+                Text(stringResource(R.string.draft_confirm_body), fontSize = 20.sp, lineHeight = 28.sp)
+                Text(pending.body, fontSize = 22.sp, lineHeight = 30.sp, color = Ink)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.draft_send_yes), fontSize = 22.sp)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.draft_send_no), fontSize = 22.sp)
+            }
+        }
+    )
 }

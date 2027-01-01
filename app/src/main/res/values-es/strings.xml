@@ -53,7 +53,8 @@
     <string name="draft_suggested">Respuesta sugerida</string>
     <string name="draft_send">Enviar</string>
     <string name="draft_confirm_title">¿Enviar este correo?</string>
-    <string name="draft_confirm_body">Irá a la persona que le escribió. No se envía nada hasta que usted diga que sí.</string>
+    <string name="draft_confirm_to">Para: %1$s</string>
+    <string name="draft_confirm_body">Se enviará exactamente este mensaje desde su Gmail. Léalo primero. No se envía nada hasta que usted diga que sí.</string>
     <string name="draft_send_yes">Sí, enviarlo</string>
     <string name="draft_send_no">Todavía no</string>
     <string name="draft_sent">Correo enviado.</string>
