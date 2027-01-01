@@ -18,15 +18,14 @@ import java.util.concurrent.TimeUnit
 class GoogleHttp(
     private val tokenProvider: () -> String?,
     private val missingNetworkMessage: String,
-    private val httpErrorTemplate: String
-) {
-    val json = Json { ignoreUnknownKeys = true; isLenient = true }
-
-    private val client = OkHttpClient.Builder()
+    private val httpErrorTemplate: String,
+    private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(30, TimeUnit.SECONDS)
         .readTimeout(180, TimeUnit.SECONDS)
         .writeTimeout(180, TimeUnit.SECONDS)
         .build()
+) {
+    val json = Json { ignoreUnknownKeys = true; isLenient = true }
 
     suspend fun get(url: String): JsonObject = execute(
         Request.Builder().url(url).get().build()
