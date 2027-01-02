@@ -53,10 +53,11 @@
     <string name="draft_suggested">Respuesta sugerida</string>
     <string name="draft_send">Enviar</string>
     <string name="draft_confirm_title">¿Enviar este correo?</string>
-    <string name="draft_confirm_body">Irá a la persona que le escribió. No se envía nada hasta que usted diga que sí.</string>
+    <string name="draft_confirm_body">Irá a %1$s. No se envía nada hasta que usted diga que sí.</string>
     <string name="draft_send_yes">Sí, enviarlo</string>
     <string name="draft_send_no">Todavía no</string>
     <string name="draft_sent">Correo enviado.</string>
+    <string name="draft_no_recipient">Este correo no muestra un solo remitente claro, así que esta aplicación no lo responderá. Por favor responda desde Gmail.</string>
     <string name="draft_never_auto">Esta aplicación nunca envía correo sola.</string>
     <string name="call_title">Llamar a alguien</string>
     <string name="call_hint">Nombres de ejemplo por ahora. Pulse un botón para abrir el teléfono — no marcará hasta que usted confirme allí.</string>
