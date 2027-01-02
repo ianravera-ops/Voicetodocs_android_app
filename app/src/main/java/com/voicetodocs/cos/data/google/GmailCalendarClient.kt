@@ -3,6 +3,7 @@ package com.voicetodocs.cos.data.google
 import android.util.Base64
 import com.voicetodocs.cos.data.AppLanguage
 import com.voicetodocs.cos.data.CalendarItem
+import com.voicetodocs.cos.data.CosException
 import com.voicetodocs.cos.data.CosFormatters
 import com.voicetodocs.cos.data.MailThread
 import kotlinx.serialization.json.JsonObject
@@ -81,7 +82,6 @@ class GmailCalendarClient(private val http: GoogleHttp) {
         val messageId = header("Message-ID")
         val snippet = json.stringOrNull("snippet").orEmpty()
         val body = extractText(payload).ifBlank { snippet }
-        val to = extractEmail(from)
         return MailThread(
             id = threadId,
             from = from,
@@ -89,7 +89,7 @@ class GmailCalendarClient(private val http: GoogleHttp) {
             snippet = snippet,
             plainLanguage = body.take(2500),
             messageIdHeader = messageId,
-            toAddress = to
+            toAddress = MailAddress.singleMailbox(from).orEmpty()
         )
     }
 
@@ -98,18 +98,20 @@ class GmailCalendarClient(private val http: GoogleHttp) {
         thread: MailThread,
         bodyText: String
     ) {
+        val to = MailAddress.singleMailbox(thread.toAddress)
+            ?: throw CosException("This email does not name one clear sender to reply to.")
         val subject = if (thread.subject.startsWith("Re:", ignoreCase = true)) {
             thread.subject
         } else {
             "Re: ${thread.subject}"
         }
         val rfc = buildString {
-            append("From: ").append(userEmail).append("\r\n")
-            append("To: ").append(thread.toAddress.ifBlank { thread.from }).append("\r\n")
-            append("Subject: ").append(subject).append("\r\n")
+            appendHeader("From", userEmail)
+            appendHeader("To", to)
+            appendHeader("Subject", subject)
             if (thread.messageIdHeader.isNotBlank()) {
-                append("In-Reply-To: ").append(thread.messageIdHeader).append("\r\n")
-                append("References: ").append(thread.messageIdHeader).append("\r\n")
+                appendHeader("In-Reply-To", thread.messageIdHeader)
+                appendHeader("References", thread.messageIdHeader)
             }
             append("MIME-Version: 1.0\r\n")
             append("Content-Type: text/plain; charset=UTF-8\r\n")
@@ -133,9 +135,11 @@ class GmailCalendarClient(private val http: GoogleHttp) {
         return skip.any { blob.contains(it) }
     }
 
-    private fun extractEmail(from: String): String {
-        val match = Regex("<([^>]+)>").find(from)
-        return match?.groupValues?.get(1) ?: from.trim()
+    private fun StringBuilder.appendHeader(name: String, value: String) {
+        if (value.any { it.isISOControl() && it != '\t' }) {
+            throw CosException("The $name of this email cannot be used in a reply.")
+        }
+        append(name).append(": ").append(value).append("\r\n")
     }
 
     private fun extractText(payload: JsonObject): String {

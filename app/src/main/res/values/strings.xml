@@ -53,10 +53,11 @@
     <string name="draft_suggested">Suggested reply</string>
     <string name="draft_send">Send</string>
     <string name="draft_confirm_title">Send this email?</string>
-    <string name="draft_confirm_body">It will go to the person who wrote to you. Nothing is sent until you say yes.</string>
+    <string name="draft_confirm_body">It will go to %1$s. Nothing is sent until you say yes.</string>
     <string name="draft_send_yes">Yes, send it</string>
     <string name="draft_send_no">Not yet</string>
     <string name="draft_sent">Email sent.</string>
+    <string name="draft_no_recipient">This email does not show one clear sender, so this app will not reply to it. Please reply from Gmail instead.</string>
     <string name="draft_never_auto">This app never sends email by itself.</string>
     <string name="call_title">Call someone</string>
     <string name="call_hint">Sample names for now. Tap a button to open the phone app — it will not dial until you confirm there.</string>

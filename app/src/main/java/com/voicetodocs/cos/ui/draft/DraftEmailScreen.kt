@@ -43,6 +43,7 @@ fun DraftEmailScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var confirm by remember { mutableStateOf(false) }
+    val recipient = state.thread?.toAddress.orEmpty()
 
     LaunchedEffect(threadId) {
         viewModel.load {
@@ -68,6 +69,10 @@ fun DraftEmailScreen(
             CosStatusBanner(stringResource(R.string.draft_sent), StatusKind.OK)
         }
 
+        if (state.thread != null && recipient.isBlank()) {
+            CosStatusBanner(stringResource(R.string.draft_no_recipient), StatusKind.ERROR)
+        }
+
         state.thread?.let { thread ->
             CosCard {
                 Text(stringResource(R.string.draft_from, thread.from), fontSize = 20.sp, color = Ink)
@@ -90,7 +95,7 @@ fun DraftEmailScreen(
             )
             CosPrimaryButton(
                 text = stringResource(R.string.draft_send),
-                enabled = state.draft.isNotBlank() && !state.sending,
+                enabled = state.draft.isNotBlank() && recipient.isNotBlank() && !state.sending,
                 onClick = { confirm = true }
             )
         }
@@ -98,11 +103,17 @@ fun DraftEmailScreen(
         CosTextAction(stringResource(R.string.back), onClick = onBack)
     }
 
-    if (confirm) {
+    if (confirm && recipient.isNotBlank()) {
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text(stringResource(R.string.draft_confirm_title), fontSize = 26.sp) },
-            text = { Text(stringResource(R.string.draft_confirm_body), fontSize = 22.sp, lineHeight = 30.sp) },
+            text = {
+                Text(
+                    stringResource(R.string.draft_confirm_body, recipient),
+                    fontSize = 22.sp,
+                    lineHeight = 30.sp
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     confirm = false
